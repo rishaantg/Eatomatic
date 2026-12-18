@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NutriDesk – Client Management</title>
+<style>
+:root{--bg:#f2f5f0;--card:#fff;--ink:#17261e;--mute:#5d6e64;--line:#d9e1d9;--g:#2d6a4f;--gs:#dcebe2;--r:#9b2c4d;--rs:#f6dfe6;--a:#b7791f;--as:#f8ecd2}
+@media(prefers-color-scheme:dark){:root{--bg:#121a15;--card:#1b261f;--ink:#e8efe9;--mute:#97a99d;--line:#2d3b32;--g:#6fc29a;--gs:#23382d;--r:#ef8fab;--rs:#3a212a;--a:#e7b65c;--as:#3a301a}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,"Iowan Old Style",serif;font-weight:600;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px}
+button.p{background:var(--g);border-color:var(--g);color:#fff}
+@media(prefers-color-scheme:dark){button.p{color:#0c1510}}
+button.d{color:var(--r)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+.wrap{max-width:1050px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+.top h1{font-size:22px}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 12px}
+nav button.on{border-color:var(--g);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;background:var(--gs);color:var(--g)}
+.tag.r{background:var(--rs);color:var(--r)}.tag.a{background:var(--as);color:var(--a)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+.mute{color:var(--mute);font-size:13px}
+.alert{border-left:4px solid var(--r);background:var(--rs);padding:10px 12px;border-radius:0 6px 6px 0;margin-bottom:8px}
+.alert.a{border-color:var(--a);background:var(--as)}
+.login{max-width:380px;margin:12vh auto}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:min(440px,94vw);max-height:90vh}
+dialog::backdrop{background:#0008}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.grid .card{margin:0}.grid b{font:600 26px Georgia,serif;display:block}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<dialog id="dlg"></dialog>
+<script>
+const K='nutridesk_v1', DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const iso=d=>d.toISOString().slice(0,10);
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const diff=d=>Math.round((new Date(d)-new Date(iso(new Date())))/864e5);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt=d=>d?new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'–';
+
+function seed(){
+ const s=(a,b)=>({Mon:a,Tue:b,Wed:a,Thu:b,Fri:a,Sat:'',Sun:''});
+ return{
+ users:[
+  {id:'u1',name:'Sarah Khan',role:'ceo',boss:null,pin:'1111',sched:s('09:00-17:00','09:00-13:00')},
+  {id:'u2',name:'Maya Ross',role:'manager',boss:'u1',pin:'2222',sched:s('08:00-16:00','08:00-16:00')},
+  {id:'u3',name:'Dana Lee',role:'dietitian',boss:'u2',pin:'3333',sched:s('09:00-15:00','')},
+  {id:'u4',name:'Omar Aziz',role:'dietitian',boss:'u2',pin:'4444',sched:s('','12:00-20:00')},
+  {id:'u5',name:'Lina Park',role:'dietitian',boss:'u2',pin:'5555',sched:s('10:00-18:00','10:00-18:00')}],
+ clients:[
+  {id:'c1',name:'Amira Hassan',phone:'',goal:'Lose 8 kg, lower cholesterol',notes:'Vegetarian. Allergic to peanuts.',owner:'u1',start:plus(-60),end:plus(5),amount:450,due:plus(3),status:'due',collected:'',progress:[{d:plus(-56),w:82,n:'Start'},{d:plus(-28),w:79.5,n:'Good adherence'},{d:plus(-7),w:77.8,n:''}]},
+  {id:'c2',name:'John Meyer',phone:'',goal:'Build muscle, 2800 kcal plan',notes:'Trains 5x/week.',owner:'u3',start:plus(-30),end:plus(60),amount:300,due:plus(-2),status:'due',collected:'',progress:[{d:plus(-30),w:70,n:'Start'},{d:plus(-10),w:71.2,n:''}]},
+  {id:'c3',name:'Fatima Noor',phone:'',goal:'Manage PCOS through diet',notes:'',owner:'u3',start:plus(-90),end:plus(30),amount:380,due:plus(20),status:'collected',collected:plus(-5),progress:[{d:plus(-90),w:74,n:'Start'},{d:plus(-45),w:72,n:''},{d:plus(-3),w:70.4,n:'Cycle more regular'}]},
+  {id:'c4',name:'Leo Grant',phone:'',goal:'Gestational diabetes plan',notes:'Doctor: Dr. Hill',owner:'u4',start:plus(-14),end:plus(7),amount:260,due:plus(6),status:'due',collected:'',progress:[{d:plus(-14),w:68,n:'Start'}]},
+  {id:'c5',name:'Priya Nair',phone:'',goal:'Weight maintenance',notes:'',owner:'u5',start:plus(-120),end:plus(90),amount:500,due:plus(40),status:'collected',collected:plus(-20),progress:[]},
+  {id:'c6',name:'Sam Ortiz',phone:'',goal:'Reduce sugar, IBS-friendly menu',notes:'Reports bloating after dairy.',owner:'u2',start:plus(-20),end:plus(70),amount:350,due:plus(10),status:'due',collected:'',progress:[{d:plus(-20),w:90,n:'Start'},{d:plus(-2),w:88.9,n:''}]}],
+ reminders:[]};
+}
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.users)S=seed();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let me=null,tab='clients',selC=null;
+const U=id=>S.users.find(u=>u.id===id);
+const C=id=>S.clients.find(c=>c.id===id);
+
+// Visibility: yourself + everyone beneath you. A manager never sees the CEO's own clients.
+function ids(id){let out=[id];S.users.filter(u=>u.boss===id).forEach(u=>out=out.concat(ids(u.id)));return out}
+const myIds=()=>ids(me.id);
+const myClients=()=>S.clients.filter(c=>myIds().includes(c.owner));
+const myStaff=()=>S.users.filter(u=>myIds().includes(u.id));
+const isBoss=()=>me.role!=='dietitian';
+const roleName={ceo:'CEO',manager:'Manager',dietitian:'Dietitian'};
+
+// Reminders are generated automatically from due dates and plan end dates.
+function auto(){
+ const out=[];
+ myClients().forEach(c=>{
+  if(c.status!=='collected'&&c.due){const n=diff(c.due);
+   if(n<0)out.push({lvl:'r',c,t:`Payment overdue by ${-n} day${n==-1?'':'s'} – ${c.amount} due ${fmt(c.due)}`});
+   else if(n<=7)out.push({lvl:'a',c,t:`Payment due ${n===0?'today':'in '+n+' day'+(n==1?'':'s')} – ${c.amount} on ${fmt(c.due)}`});}
+  if(c.end){const n=diff(c.end);
+   if(n<0)out.push({lvl:'r',c,t:`Plan expired ${-n} day${n==-1?'':'s'} ago (${fmt(c.end)})`});
+   else if(n<=7)out.push({lvl:'a',c,t:`Plan expires ${n===0?'today':'in '+n+' day'+(n==1?'':'s')} (${fmt(c.end)})`});}
+ });
+ return out.sort((a,b)=>(a.lvl>b.lvl?-1:1));
+}
+const msgFor=(c,t)=>`Hi ${c.name.split(' ')[0]}, a quick reminder: ${t.toLowerCase()}. Please get in touch if you have any questions.`;
+
+// ---------- dialog form helper ----------
+function form(title,fields,onSave,extra=''){
+ const d=document.getElementById('dlg');
+ d.innerHTML=`<form method="dialog" id="f"><h3>${esc(title)}</h3>${fields.map(f=>`<label for="f_${f.k}">${esc(f.l)}</label>`+
+  (f.t==='select'?`<select id="f_${f.k}">${f.o.map(o=>`<option value="${esc(o[0])}" ${o[0]==f.v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:
+   f.t==='area'?`<textarea id="f_${f.k}" rows="3">${esc(f.v)}</textarea>`:
+   `<input id="f_${f.k}" type="${f.t||'text'}" step="any" value="${esc(f.v)}">`)).join('')}
+  ${extra}<div class="row" style="margin-top:16px"><span class="sp"></span><button type="button" id="x">Cancel</button><button class="p" type="submit">Save</button></div></form>`;
+ d.showModal();
+ d.querySelector('#x').onclick=()=>d.close();
+ d.querySelector('#f').onsubmit=e=>{const v={};fields.forEach(f=>v[f.k]=d.querySelector('#f_'+f.k).value);onSave(v);save();render()};
+}
+
+// ---------- views ----------
+function login(){
+ document.getElementById('app').innerHTML=`<div class="login card"><h1>NutriDesk</h1><p class="mute">Sign in to see your clients.</p>
+ <label for="lu">Name</label><select id="lu">${S.users.map(u=>`<option value="${u.id}">${esc(u.name)} (${roleName[u.role]})</option>`).join('')}</select>
+ <label for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="off">
+ <p id="le" class="mute" style="color:var(--r);min-height:1.2em"></p>
+ <button class="p" id="lb" style="width:100%">Sign in</button>
+ <p class="mute" style="margin-top:14px">Demo PINs: CEO 1111, Manager 2222, Dietitians 3333 / 4444 / 5555.</p></div>`;
+ const go=()=>{const u=U(lu.value);if(u.pin===lp.value){me=u;tab='clients';selC=null;render()}else le.textContent='Wrong PIN. Try again.'};
+ lb.onclick=go;lp.onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+function render(){
+ if(!me)return login();
+ const rem=auto();
+ const tabs=[['clients','Clients'],['progress','Progress'],['payments','Payments & plans'],['schedule','Work schedule'],['reminders','Reminders'+(rem.length?` (${rem.length})`:'')]];
+ if(isBoss())tabs.push(['team','Team']);
+ document.getElementById('app').innerHTML=`<div class="top"><div><h1>NutriDesk</h1><span class="mute">${esc(me.name)} · ${roleName[me.role]}</span></div>
+ <div class="row"><button id="bk">Back up data</button><button id="rs">Restore</button><button id="lo">Sign out</button></div></div>
+ <nav>${tabs.map(t=>`<button data-t="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</nav><div id="v"></div>`;
+ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+ lo.onclick=()=>{me=null;render()};
+ bk.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='nutridesk-backup-'+iso(new Date())+'.json';a.click()};
+ rs.onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=()=>i.files[0].text().then(t=>{try{const d=JSON.parse(t);if(!d.users||!d.clients)throw 0;S=d;me=U(me.id)||null;save();render()}catch(e){alert('That file is not a NutriDesk backup.')}});i.click()};
+ ({clients:vClients,progress:vProgress,payments:vPay,schedule:vSched,reminders:vRem,team:vTeam})[tab](rem);
+}
+
+function vClients(rem){
+ const cl=myClients();
+ const nOver=cl.filter(c=>c.status!=='collected'&&diff(c.due)<0).length;
+ v.innerHTML=`<div class="grid"><div class="card"><b>${cl.length}</b><span class="mute">Clients you can see</span></div>
+ <div class="card"><b>${rem.length}</b><span class="mute">Active reminders</span></div>
+ <div class="card"><b>${nOver}</b><span class="mute">Overdue payments</span></div></div>
+ <div class="row" style="margin-bottom:10px"><input id="q" placeholder="Search clients" style="max-width:280px"><span class="sp"></span><button class="p" id="add">Add client</button></div>
+ <div class="card scroll"><table><thead><tr><th>Client</th><th>Dietitian</th><th>Goal</th><th>Plan ends</th><th></th></tr></thead><tbody id="tb">
+ ${cl.map(c=>`<tr data-n="${esc((c.name+c.goal).toLowerCase())}"><td><b>${esc(c.name)}</b><br><span class="mute">${esc(c.phone)}</span></td><td>${esc(U(c.owner)?.name)}</td><td>${esc(c.goal)}<br><span class="mute">${esc(c.notes)}</span></td><td>${fmt(c.end)}</td>
+ <td class="row"><button data-e="${c.id}">Edit</button><button data-p="${c.id}">Progress</button></td></tr>`).join('')||'<tr><td colspan="5" class="mute">No clients yet. Add your first client.</td></tr>'}</tbody></table></div>`;
+ q.oninput=()=>document.querySelectorAll('#tb tr').forEach(r=>r.style.display=(r.dataset.n||'').includes(q.value.toLowerCase())?'':'none');
+ add.onclick=()=>editClient();
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editClient(C(b.dataset.e)));
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{selC=b.dataset.p;tab='progress';render()});
+}
+
+function editClient(c){
+ const nw=!c;c=c||{id:uid(),name:'',phone:'',goal:'',notes:'',owner:me.id,start:iso(new Date()),end:plus(30),amount:0,due:plus(30),status:'due',collected:'',progress:[]};
+ form(nw?'Add client':'Edit client',[
+  {k:'name',l:'Name',v:c.name},{k:'phone',l:'WhatsApp number (with country code, optional)',v:c.phone},
+  {k:'goal',l:'Goal',v:c.goal},{k:'notes',l:'Notes',t:'area',v:c.notes},
+  {k:'owner',l:'Dietitian',t:'select',v:c.owner,o:myStaff().map(u=>[u.id,u.name])},
+  {k:'start',l:'Plan start',t:'date',v:c.start},{k:'end',l:'Plan expires',t:'date',v:c.end},
+  {k:'amount',l:'Payment amount',t:'number',v:c.amount},{k:'due',l:'Next payment due',t:'date',v:c.due},
+  {k:'status',l:'Payment status',t:'select',v:c.status,o:[['due','Not yet collected'],['collected','Collected']]}],
+  v=>{if(!v.name.trim())return;const was=c.status;Object.assign(c,v,{name:v.name.trim(),amount:+v.amount||0});
+   if(c.status==='collected'&&was!=='collected')c.collected=iso(new Date());
+   if(nw)S.clients.push(c)},
+  nw?'':`<button type="button" class="d" id="del" style="margin-top:14px">Delete this client</button>`);
+ const d=document.getElementById('del');
+ if(d)d.onclick=()=>{if(confirm('Delete '+c.name+' and all progress? This cannot be undone.')){S.clients=S.clients.filter(x=>x!==c);save();document.getElementById('dlg').close();render()}};
+}
+
+function chart(p){
+ const pts=p.filter(x=>x.w!=='').map(x=>({t:new Date(x.d).getTime(),w:+x.w}));
+ if(pts.length<2)return'<p class="mute">Add at least two weigh-ins to see the trend.</p>';
+ const t0=pts[0].t,t1=pts[pts.length-1].t||t0+1,lo=Math.min(...pts.map(x=>x.w))-1,hi=Math.max(...pts.map(x=>x.w))+1;
+ const X=t=>30+(t-t0)/((t1-t0)||1)*540,Y=w=>130-(w-lo)/(hi-lo)*110;
+ return`<svg viewBox="0 0 600 150" style="width:100%;max-width:600px" role="img" aria-label="Weight over time"><polyline fill="none" stroke="var(--g)" stroke-width="2.5" points="${pts.map(x=>X(x.t)+','+Y(x.w)).join(' ')}"/>
+ ${pts.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.w)}" r="4" fill="var(--g)"/><text x="${X(x.t)}" y="${Y(x.w)-9}" font-size="11" text-anchor="middle" fill="var(--mute)">${x.w}</text>`).join('')}</svg>`;
+}
+
+function vProgress(){
+ const cl=myClients();if(!cl.find(c=>c.id===selC))selC=cl[0]?.id;
+ const c=C(selC);
+ v.innerHTML=`<div class="row" style="margin-bottom:12px"><select id="sc" style="max-width:300px">${cl.map(x=>`<option value="${x.id}" ${x.id===selC?'selected':''}>${esc(x.name)}</option>`).join('')}</select><span class="sp"></span>${c?'<button class="p" id="ae">Add entry</button>':''}</div>
+ ${c?`<div class="card"><h2>${esc(c.name)}</h2><p class="mute">${esc(c.goal)} · Dietitian: ${esc(U(c.owner)?.name)}</p>${chart(c.progress)}</div>
+ <div class="card scroll"><table><thead><tr><th>Date</th><th>Weight (kg)</th><th>Notes</th><th></th></tr></thead><tbody>
+ ${[...c.progress].map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).map(({e,i})=>`<tr><td>${fmt(e.d)}</td><td>${esc(e.w)}</td><td>${esc(e.n)}</td><td><button class="d" data-x="${i}">Remove</button></td></tr>`).join('')||'<tr><td colspan="4" class="mute">No entries yet. Add the first weigh-in.</td></tr>'}</tbody></table></div>`:'<p class="mute">No clients to show.</p>'}`;
+ sc.onchange=()=>{selC=sc.value;render()};
+ if(c){ae.onclick=()=>form('Add progress entry',[{k:'d',l:'Date',t:'date',v:iso(new Date())},{k:'w',l:'Weight (kg)',t:'number',v:''},{k:'n',l:'Notes',t:'area',v:''}],x=>c.progress.push(x));
+  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(confirm('Remove this entry?')){c.progress.splice(+b.dataset.x,1);save();render()}})}
+}
+
+function vPay(){
+ const cl=[...myClients()].sort((a,b)=>a.due<b.due?-1:1);
+ const st=c=>c.status==='collected'?`<span class="tag">Collected ${fmt(c.collected)}</span>`:diff(c.due)<0?'<span class="tag r">Overdue</span>':diff(c.due)<=7?'<span class="tag a">Due soon</span>':'<span class="tag a">Pending</span>';
+ const pl=c=>{const n=diff(c.end);return n<0?`<span class="tag r">Expired</span> ${fmt(c.end)}`:n<=7?`<span class="tag a">${n}d left</span> ${fmt(c.end)}`:fmt(c.end)};
+ const tot=cl.filter(c=>c.status!=='collected').reduce((s,c)=>s+(+c.amount||0),0);
+ v.innerHTML=`<div class="grid"><div class="card"><b>${tot}</b><span class="mute">Still to collect</span></div><div class="card"><b>${cl.filter(c=>c.status==='collected').reduce((s,c)=>s+(+c.amount||0),0)}</b><span class="mute">Collected</span></div></div>
+ <div class="card scroll"><table><thead><tr><th>Client</th><th>Dietitian</th><th>Amount</th><th>Due date</th><th>Status</th><th>Plan expires</th><th></th></tr></thead><tbody>
+ ${cl.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(U(c.owner)?.name)}</td><td>${esc(c.amount)}</td><td>${fmt(c.due)}</td><td>${st(c)}</td><td>${pl(c)}</td>
+ <td>${c.status!=='collected'?`<button class="p" data-k="${c.id}">Mark collected</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const c=C(b.dataset.k);c.status='collected';c.collected=iso(new Date());save();render()});
+}
+
+function vSched(){
+ const st=myStaff();
+ v.innerHTML=`<div class="card scroll"><table><thead><tr><th>Team member</th>${DAYS.map(d=>`<th>${d}</th>`).join('')}<th></th></tr></thead><tbody>
+ ${st.map(u=>`<tr><td><b>${esc(u.name)}</b><br><span class="mute">${roleName[u.role]}</span></td>${DAYS.map(d=>`<td>${esc(u.sched[d])||'<span class="mute">Off</span>'}</td>`).join('')}
+ <td><button data-s="${u.id}">Edit</button></td></tr>`).join('')}</tbody></table></div><p class="mute">Enter hours like 09:00-15:00. Leave a day empty for a day off.</p>`;
+ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const u=U(b.dataset.s);
+  form('Hours: '+u.name,DAYS.map(d=>({k:d,l:d,v:u.sched[d]})),x=>u.sched=x)});
+}
+
+function vRem(rem){
+ const mine=S.reminders.filter(r=>myIds().includes(r.by)||(r.cid&&myClients().some(c=>c.id===r.cid))).sort((a,b)=>a.date<b.date?-1:1);
+ v.innerHTML=`<div class="row" style="margin-bottom:10px"><h2>Needs attention</h2><span class="sp"></span><button class="p" id="nr">Add reminder</button></div>
+ ${rem.map((r,i)=>`<div class="alert ${r.lvl==='a'?'a':''}"><div class="row"><div class="sp"><b>${esc(r.c.name)}</b> · ${esc(r.t)}<br><span class="mute">Dietitian: ${esc(U(r.c.owner)?.name)}</span></div>
+ <button data-m="${i}">Message client</button></div></div>`).join('')||'<p class="mute">Nothing is due in the next 7 days.</p>'}
+ <h2 style="margin:20px 0 10px">Team reminders</h2>
+ ${mine.map(r=>`<div class="card row"><div class="sp"><b>${fmt(r.date)}</b> · ${esc(r.text)}<br><span class="mute">${r.cid?'Client: '+esc(C(r.cid)?.name)+' · ':''}From ${esc(U(r.by)?.name)}</span></div><button class="d" data-d="${r.id}">Done</button></div>`).join('')||'<p class="mute">No team reminders. Add one for yourself or your team.</p>'}`;
+ nr.onclick=()=>form('Add reminder',[{k:'text',l:'Reminder',v:''},{k:'date',l:'Date',t:'date',v:plus(1)},
+  {k:'cid',l:'About client (optional)',t:'select',v:'',o:[['','None']].concat(myClients().map(c=>[c.id,c.name]))}],x=>{if(x.text.trim())S.reminders.push({id:uid(),by:me.id,...x})});
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{S.reminders=S.reminders.filter(r=>r.id!==b.dataset.d);save();render()});
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const r=rem[+b.dataset.m],m=msgFor(r.c,r.t),p=(r.c.phone||'').replace(/\D/g,'');
+  if(p)window.open('https://wa.me/'+p+'?text='+encodeURIComponent(m),'_blank');
+  else{navigator.clipboard?.writeText(m);alert('No phone number saved. The message was copied:\n\n'+m)}});
+}
+
+function vTeam(){
+ const st=myStaff();
+ v.innerHTML=`<div class="row" style="margin-bottom:10px"><p class="mute sp">You see yourself and everyone below you.</p><button class="p" id="as">Add team member</button></div>
+ <div class="card scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Reports to</th><th>Clients</th><th></th></tr></thead><tbody>
+ ${st.map(u=>`<tr><td>${esc(u.name)}</td><td>${roleName[u.role]}</td><td>${esc(U(u.boss)?.name||'–')}</td><td>${S.clients.filter(c=>c.owner===u.id).length}</td>
+ <td>${u.id!==me.id?`<button data-r="${u.id}">Change PIN</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+ as.onclick=()=>form('Add team member',[{k:'name',l:'Name',v:''},
+  {k:'role',l:'Role',t:'select',v:'dietitian',o:me.role==='ceo'?[['dietitian','Dietitian'],['manager','Manager']]:[['dietitian','Dietitian']]},
+  {k:'boss',l:'Reports to',t:'select',v:me.id,o:st.filter(u=>u.role!=='dietitian').map(u=>[u.id,u.name])},{k:'pin',l:'PIN (4+ digits)',v:''}],
+  x=>{if(x.name.trim()&&x.pin.length>=4)S.users.push({id:uid(),name:x.name.trim(),role:x.role,boss:x.boss,pin:x.pin,sched:{}.constructor.assign({},...DAYS.map(d=>({[d]:''})))})});
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const u=U(b.dataset.r);form('New PIN for '+u.name,[{k:'pin',l:'PIN (4+ digits)',v:''}],x=>{if(x.pin.length>=4)u.pin=x.pin})});
+}
+
+render();
+</script>
+</body>
+</html>
